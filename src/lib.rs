@@ -1,7 +1,7 @@
 use flume::{Receiver, Sender};
 use mio::event::Event;
 use mio::net::TcpStream;
-use mio::{Events, Interest, Poll, Token, Waker};
+use mio::{Events, Interest, Poll, Token};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::marker::PhantomData;
@@ -10,14 +10,16 @@ use std::ops::DerefMut;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-enum RuntimeResponseResult<T, U> {
+pub type Waker = mio::Waker;
+
+pub enum RuntimeResponseResult<T, U> {
     Finished(T),
     PartiallyFinished(T),
     Partial,
     Err(U),
 }
 
-trait RuntimeResponse<T> {
+pub trait RuntimeResponse<T> {
     fn process(&mut self, vec: Vec<u8>) -> RuntimeResponseResult<Self, T>
     where
         Self: Sized;
@@ -26,7 +28,7 @@ trait RuntimeResponse<T> {
 }
 
 #[derive(Debug)]
-enum RuntimeErr<T> {
+pub enum RuntimeErr<T> {
     ParseErr,
     ConnectionFailed,
     ConnectionTimedOut,
@@ -35,7 +37,7 @@ enum RuntimeErr<T> {
     Custom(T),
 }
 
-type OnResolve<Out, Err> = Arc<dyn for<'a> Fn(Result<Out, RuntimeErr<Err>>) + Send + Sync>;
+pub type OnResolve<Out, Err> = Arc<dyn for<'a> Fn(Result<Out, RuntimeErr<Err>>) + Send + Sync>;
 
 #[derive(Clone)]
 enum ConnectionState {
@@ -54,7 +56,7 @@ enum NextStep {
 }
 
 #[derive(Clone, Debug)]
-enum ConnectionError {
+pub enum ConnectionError {
     ResponseError(ResponseError),
     RequestError,
 }
@@ -66,7 +68,7 @@ enum ResponseError {
 }
 
 #[derive(Clone)]
-struct Connection<In, Out, Error> {
+pub struct Connection<In, Out, Error> {
     stream: Arc<Mutex<TcpStream>>,
     write_buffer: Vec<u8>,
     offset: usize,
@@ -208,7 +210,7 @@ where
     }
 }
 
-struct TokenManager {
+pub struct TokenManager {
     acc: usize,
 }
 
@@ -223,7 +225,7 @@ impl TokenManager {
     }
 }
 
-trait RuntimeWork<Out, Error>
+pub trait RuntimeWork<Out, Error>
 where
     Out: Send,
 
@@ -233,7 +235,7 @@ where
     fn bytes(&self) -> Vec<u8>;
 }
 
-struct NoirRuntime<Out, In, Error>
+pub struct NoirRuntime<Out, In, Error>
 where
     Out: RuntimeResponse<Error> + Default + Send,
     In: RuntimeWork<Out, Error> + Send,
@@ -255,7 +257,7 @@ where
     Out: Clone + RuntimeResponse<Error> + Default + Send,
     In: Send + RuntimeWork<Out, Error>,
 {
-    fn new(
+    pub fn new(
         work_receiver: Receiver<In>,
         response_sender: Sender<Result<Out, RuntimeErr<Error>>>,
         timeout: Duration,
@@ -279,7 +281,7 @@ where
         )
     }
 
-    fn work(mut self) {
+    pub fn work(mut self) {
         loop {
             let mut to_remove = Vec::new();
             for (token, connection) in self.connections.iter_mut() {
