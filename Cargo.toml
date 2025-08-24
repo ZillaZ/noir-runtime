@@ -1,0 +1,8 @@
+[package]
+name = "noir_runtime"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+mio = { version = "1.0.4", features = ["os-poll", "os-ext", "net"] }
+flume = "0.11.1"
